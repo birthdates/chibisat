@@ -1,0 +1,4 @@
+(library
+ (name chibisat)
+ (public_name chibisat)
+ (libraries unix str))

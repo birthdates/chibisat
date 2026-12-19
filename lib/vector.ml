@@ -76,7 +76,7 @@ module Poly = struct
       
   let grow_to init vec =
     let incremental = 32 in
-    vec.elts <- Array.append vec.elts (Array.create incremental init);
+    vec.elts <- Array.append vec.elts (Array.make incremental init);
     vec.capacity <- vec.capacity + incremental
       
   let push v vec =
@@ -224,7 +224,7 @@ module Slice = struct
     loop 0 slice.n
       
   let iteri f slice =
-    for i = 0 to slice.n - 1do
+    for i = 0 to slice.n - 1 do
     f i (nth i slice)
     done
       

@@ -42,8 +42,8 @@ module Poly : sig
   val pop              : 'a t -> 'a
   val find             : ('a -> bool) -> 'a t -> int option
   val exist            : ('a -> bool) -> 'a t -> bool
-  val iteri            : (int -> 'a -> 'b) -> 'a t -> unit
-  val iter             : ('a -> 'b) -> 'a t -> unit
+  val iteri            : (int -> 'a -> unit) -> 'a t -> unit
+  val iter             : ('a -> unit) -> 'a t -> unit
   val remove_at        : int -> 'a t -> unit
   val remove           : 'a -> 'a t -> unit
   val fold_left        : ('a -> 'b -> 'a) -> 'b t -> 'a -> 'a

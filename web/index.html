@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chibisat Studio — Interactive CDCL SAT Solver</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #121a30;
+    --panel-2: #17223e;
+    --border: #253459;
+    --text: #e6edf7;
+    --muted: #8ea0c0;
+    --accent: #6366f1;
+    --accent-2: #22d3ee;
+    --sat: #10b981;
+    --unsat: #f43f5e;
+    --warn: #f59e0b;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  [data-theme="daylight"] {
+    --bg: #f4f6fb;
+    --panel: #ffffff;
+    --panel-2: #eef2f9;
+    --border: #d5dceb;
+    --text: #162033;
+    --muted: #5a6a85;
+    --accent: #4f46e5;
+    --accent-2: #0284c7;
+  }
+  [data-theme="terminal"] {
+    --bg: #050d07;
+    --panel: #0a170d;
+    --panel-2: #0f2113;
+    --border: #1d4425;
+    --text: #b7f7c2;
+    --muted: #66a874;
+    --accent: #22c55e;
+    --accent-2: #86efac;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 16px;
+  }
+  .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand span { font-size: 12px; color: var(--muted); }
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 12px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .btn.primary {
+    background: linear-gradient(135deg, var(--accent), #4f46e5);
+    color: #fff; border-color: transparent; font-weight: 600;
+  }
+  .btn.active { border-color: var(--accent-2); color: var(--accent-2); }
+  select.ctrl {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 8px; font-size: 12px;
+  }
+  .layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 260px 1fr 390px;
+    gap: 14px;
+    padding: 14px;
+    max-width: 1600px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .demo-list { padding: 8px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 75vh; }
+  .demo-item {
+    padding: 10px; border-radius: 8px; border: 1px solid transparent;
+    background: var(--panel-2); cursor: pointer; text-align: left; color: var(--text);
+    transition: all 0.15s ease;
+  }
+  .demo-item:hover, .demo-item.selected { border-color: var(--accent); }
+  .demo-item .title { font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .demo-item .desc { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+  .badge {
+    font-size: 10px; padding: 2px 6px; border-radius: 999px; font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .badge.sat { background: rgba(16,185,129,0.18); color: var(--sat); }
+  .badge.unsat { background: rgba(244,63,94,0.18); color: var(--unsat); }
+  .badge.cat { background: rgba(99,102,241,0.18); color: var(--accent-2); }
+  .editor-toolbar {
+    padding: 8px 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); background: var(--panel-2); font-size: 12px;
+  }
+  .editor-toolbar label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); cursor: pointer; }
+  textarea#editor {
+    flex: 1; min-height: 360px; width: 100%; border: none; outline: none; resize: vertical;
+    background: transparent; color: var(--text); padding: 14px;
+    font-family: var(--font-mono); font-size: 13px; line-height: 1.55;
+  }
+  .result-box {
+    padding: 12px 14px; border-top: 1px solid var(--border); background: var(--panel-2);
+  }
+  .status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .status-pill {
+    font-weight: 800; font-size: 14px; padding: 4px 12px; border-radius: 8px;
+  }
+  .status-pill.sat { background: rgba(16,185,129,0.18); color: var(--sat); border: 1px solid var(--sat); }
+  .status-pill.unsat { background: rgba(244,63,94,0.18); color: var(--unsat); border: 1px solid var(--unsat); }
+  .status-pill.err { background: rgba(245,158,11,0.18); color: var(--warn); border: 1px solid var(--warn); }
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px;
+  }
+  .stat {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+  }
+  .stat .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .stat .v { font-size: 15px; font-weight: 700; font-family: var(--font-mono); margin-top: 2px; }
+  .model-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; max-height: 90px; overflow-y: auto; }
+  .lit {
+    font-family: var(--font-mono); font-size: 11px; padding: 2px 7px; border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .lit.pos { color: var(--sat); background: rgba(16,185,129,0.1); }
+  .lit.neg { color: var(--muted); background: rgba(142,160,192,0.08); }
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    background: transparent; color: var(--muted); border: none; padding: 4px 8px;
+    font-size: 11px; font-weight: 700; cursor: pointer; border-radius: 6px; text-transform: uppercase;
+  }
+  .tab.active { background: var(--accent); color: #fff; }
+  .trace-list {
+    padding: 8px; overflow-y: auto; max-height: 520px; display: flex; flex-direction: column; gap: 5px;
+    font-family: var(--font-mono); font-size: 12px;
+  }
+  .trace-row {
+    display: grid; grid-template-columns: 38px 78px 46px 1fr; gap: 6px; align-items: center;
+    padding: 6px 8px; border-radius: 6px; background: var(--panel-2); border-left: 3px solid var(--border);
+  }
+  .trace-row.decision { border-left-color: var(--accent); }
+  .trace-row.propagate { border-left-color: var(--accent-2); }
+  .trace-row.conflict { border-left-color: var(--unsat); }
+  .trace-row.learn { border-left-color: var(--warn); }
+  .trace-row.restart { border-left-color: #a855f7; }
+  .trace-row.sat { border-left-color: var(--sat); }
+  .bench-table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: var(--font-mono); }
+  .bench-table th, .bench-table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--border); }
+  .bench-table th:first-child, .bench-table td:first-child { text-align: left; }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none;
+    place-items: center; z-index: 50; padding: 20px;
+  }
+  .modal-bg.open { display: grid; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    max-width: 480px; width: 100%; padding: 20px;
+  }
+  .modal h2 { font-size: 16px; margin-bottom: 12px; }
+  .shortcut { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  kbd {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 5px;
+    padding: 2px 7px; font-family: var(--font-mono); font-size: 11px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">∧</div>
+    <div>
+      <h1>Chibisat Studio</h1>
+      <span>OCaml 5 CDCL SAT Solver · VSIDS · Phase Saving · Luby Restarts</span>
+    </div>
+  </div>
+  <div class="header-actions">
+    <select id="themeSel" class="ctrl" title="Switch Theme">
+      <option value="midnight">Theme: Midnight</option>
+      <option value="daylight">Theme: Daylight</option>
+      <option value="terminal">Theme: Terminal</option>
+    </select>
+    <button class="btn" id="btnHelp" title="Keyboard shortcuts (?)">? Help</button>
+    <button class="btn primary" id="btnSolve">▶ Solve (⌘↵)</button>
+  </div>
+</header>
+
+<div class="layout">
+  <section class="card">
+    <div class="card-head">Demo Library</div>
+    <div class="demo-list" id="demoList">
+      <div style="padding:12px;color:var(--muted);font-size:12px;">Loading demos…</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <span id="currentLabel">DIMACS CNF Editor</span>
+      <span style="display:flex;gap:6px;">
+        <button class="btn" id="btnUndo" title="Undo">↩</button>
+        <button class="btn" id="btnRedo" title="Redo">↪</button>
+      </span>
+    </div>
+    <div class="editor-toolbar">
+      <label>Heuristic:
+        <select id="heuristicSel" class="ctrl">
+          <option value="vsids">VSIDS Activity</option>
+          <option value="seq">Sequential (legacy)</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="chkPhase" checked> Phase Saving</label>
+      <label><input type="checkbox" id="chkRestarts" checked> Luby Restarts</label>
+    </div>
+    <textarea id="editor" spellcheck="false" placeholder="p cnf 3 2&#10;1 -2 0&#10;2 3 0"></textarea>
+    <div class="result-box" id="resultBox">
+      <div class="status-row">
+        <span style="color:var(--muted);font-size:13px;">Ready. Press <strong>Solve</strong> or ⌘/Ctrl+Enter.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <span>Inspector</span>
+      <div class="tabs">
+        <button class="tab active" data-tab="trace">Trace</button>
+        <button class="tab" data-tab="bench">Bench</button>
+        <button class="tab" data-tab="history">History</button>
+      </div>
+    </div>
+    <div id="tabTrace" class="trace-list">
+      <div style="padding:12px;color:var(--muted);">Solve a formula to inspect live CDCL decisions, propagations, conflicts, and learned clauses.</div>
+    </div>
+    <div id="tabBench" class="trace-list" style="display:none;">
+      <button class="btn primary" id="btnRunBench" style="margin-bottom:8px;justify-content:center;">Run OCaml Benchmark Suite</button>
+      <div id="benchOut" style="color:var(--muted);font-size:12px;">Click above to execute reproducible benchmarks directly in the OCaml solver.</div>
+    </div>
+    <div id="tabHistory" class="trace-list" style="display:none;">
+      <div style="color:var(--muted);font-size:12px;">No history yet.</div>
+    </div>
+  </section>
+</div>
+
+<div class="modal-bg" id="helpModal">
+  <div class="modal">
+    <h2>Keyboard Shortcuts</h2>
+    <div class="shortcut"><span>Solve current formula</span><kbd>⌘/Ctrl + Enter</kbd></div>
+    <div class="shortcut"><span>Open / close this help</span><kbd>?</kbd></div>
+    <div class="shortcut"><span>Close modal</span><kbd>Esc</kbd></div>
+    <div class="shortcut"><span>Undo / Redo editor</span><kbd>⌘/Ctrl + Z</kbd></div>
+    <div style="margin-top:14px;text-align:right;">
+      <button class="btn primary" id="btnCloseHelp">Got it</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const editor = document.getElementById('editor');
+  const demoList = document.getElementById('demoList');
+  const resultBox = document.getElementById('resultBox');
+  const tabTrace = document.getElementById('tabTrace');
+  const tabBench = document.getElementById('tabBench');
+  const tabHistory = document.getElementById('tabHistory');
+  const currentLabel = document.getElementById('currentLabel');
+  const helpModal = document.getElementById('helpModal');
+
+  let activeLabel = '4-Queens Puzzle';
+  let undoStack = [];
+  let redoStack = [];
+
+  function pushUndo() {
+    if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== editor.value) {
+      undoStack.push(editor.value);
+      if (undoStack.length > 50) undoStack.shift();
+      redoStack = [];
+    }
+  }
+  editor.addEventListener('input', pushUndo);
+  document.getElementById('btnUndo').onclick = () => {
+    if (undoStack.length > 1) {
+      redoStack.push(undoStack.pop());
+      editor.value = undoStack[undoStack.length - 1];
+    }
+  };
+  document.getElementById('btnRedo').onclick = () => {
+    if (redoStack.length > 0) {
+      const next = redoStack.pop();
+      undoStack.push(next);
+      editor.value = next;
+    }
+  };
+
+  document.getElementById('themeSel').onchange = (e) => {
+    document.documentElement.setAttribute('data-theme', e.target.value);
+    localStorage.setItem('chibisat_theme', e.target.value);
+  };
+  const savedTheme = localStorage.getItem('chibisat_theme');
+  if (savedTheme) {
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    document.getElementById('themeSel').value = savedTheme;
+  }
+
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const t = btn.dataset.tab;
+      tabTrace.style.display = t === 'trace' ? 'flex' : 'none';
+      tabBench.style.display = t === 'bench' ? 'flex' : 'none';
+      tabHistory.style.display = t === 'history' ? 'flex' : 'none';
+      if (t === 'history') loadHistory();
+    };
+  });
+
+  document.getElementById('btnHelp').onclick = () => helpModal.classList.add('open');
+  document.getElementById('btnCloseHelp').onclick = () => helpModal.classList.remove('open');
+  helpModal.onclick = (e) => { if (e.target === helpModal) helpModal.classList.remove('open'); };
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); solve(); }
+    else if (e.key === '?' && document.activeElement !== editor) { helpModal.classList.toggle('open'); }
+    else if (e.key === 'Escape') { helpModal.classList.remove('open'); }
+  });
+
+  async function loadDemos() {
+    try {
+      const res = await fetch('/api/demos');
+      const demos = await res.json();
+      demoList.innerHTML = '';
+      demos.forEach((d, idx) => {
+        const el = document.createElement('button');
+        el.className = 'demo-item' + (idx === 0 ? ' selected' : '');
+        const bCls = d.expected === 'SAT' ? 'sat' : 'unsat';
+        el.innerHTML = `<div class="title"><span>${d.name}</span><span class="badge ${bCls}">${d.expected}</span></div>
+          <div class="desc">${d.description}</div>`;
+        el.onclick = () => {
+          document.querySelectorAll('.demo-item').forEach(x => x.classList.remove('selected'));
+          el.classList.add('selected');
+          editor.value = d.dimacs;
+          activeLabel = d.name;
+          currentLabel.textContent = d.name;
+          pushUndo();
+          solve();
+        };
+        demoList.appendChild(el);
+      });
+      if (demos.length > 0) {
+        editor.value = demos[0].dimacs;
+        activeLabel = demos[0].name;
+        currentLabel.textContent = demos[0].name;
+        pushUndo();
+        solve();
+      }
+    } catch (err) {
+      demoList.innerHTML = `<div style="padding:12px;color:var(--warn);">Failed to load demos: ${err.message}</div>`;
+    }
+  }
+
+  async function solve() {
+    const dimacs = editor.value;
+    resultBox.innerHTML = `<div style="color:var(--muted);font-size:13px;">Solving…</div>`;
+    try {
+      const res = await fetch('/api/solve', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain',
+          'X-Heuristic': document.getElementById('heuristicSel').value,
+          'X-Phase-Saving': String(document.getElementById('chkPhase').checked),
+          'X-Restarts': String(document.getElementById('chkRestarts').checked),
+          'X-Label': activeLabel
+        },
+        body: dimacs
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        resultBox.innerHTML = `<div class="status-row"><span class="status-pill err">PARSE ERROR</span><span style="color:var(--warn);font-size:13px;">${data.error}</span></div>`;
+        return;
+      }
+      const s = data.stats;
+      const isSat = data.status === 'SAT';
+      const isUnsat = data.status === 'UNSAT';
+      const cls = isSat ? 'sat' : (isUnsat ? 'unsat' : 'err');
+      const vBadge = data.verified ? `<span class="badge sat">✓ VERIFIED</span>` : '';
+      let modelHtml = '';
+      if (isSat && data.model && data.model.length > 0) {
+        modelHtml = `<div class="model-pills">` +
+          data.model.map(m => `<span class="lit ${m > 0 ? 'pos' : 'neg'}">${m > 0 ? '+' : ''}${m}</span>`).join('') +
+          `</div>`;
+      }
+      resultBox.innerHTML = `
+        <div class="status-row">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="status-pill ${cls}">${data.status}</span> ${vBadge}
+          </div>
+          <span style="font-family:var(--font-mono);font-size:12px;color:var(--muted);">${s.elapsed_ms.toFixed(3)} ms</span>
+        </div>
+        <div class="stats-grid">
+          <div class="stat"><div class="k">Vars</div><div class="v">${s.nvars}</div></div>
+          <div class="stat"><div class="k">Clauses</div><div class="v">${s.nclauses}</div></div>
+          <div class="stat"><div class="k">Decisions</div><div class="v">${s.decisions}</div></div>
+          <div class="stat"><div class="k">Props</div><div class="v">${s.propagations}</div></div>
+          <div class="stat"><div class="k">Conflicts</div><div class="v">${s.conflicts}</div></div>
+          <div class="stat"><div class="k">Learned</div><div class="v">${s.learned}</div></div>
+          <div class="stat"><div class="k">Restarts</div><div class="v">${s.restarts}</div></div>
+          <div class="stat"><div class="k">Max Lvl</div><div class="v">${s.max_level}</div></div>
+        </div>
+        ${modelHtml}`;
+
+      if (data.trace && data.trace.length > 0) {
+        tabTrace.innerHTML = data.trace.map(ev =>
+          `<div class="trace-row ${ev.kind}">
+            <span style="color:var(--muted);">#${ev.step}</span>
+            <span style="font-weight:700;text-transform:uppercase;">${ev.kind}</span>
+            <span style="color:var(--muted);">L${ev.level}</span>
+            <span>${ev.lit ? '<strong>' + ev.lit + '</strong> ' : ''}${ev.detail}</span>
+          </div>`
+        ).join('');
+      } else {
+        tabTrace.innerHTML = `<div style="padding:12px;color:var(--muted);">Solved at root level with no branching trace.</div>`;
+      }
+    } catch (err) {
+      resultBox.innerHTML = `<div class="status-pill err">NETWORK ERROR: ${err.message}</div>`;
+    }
+  }
+
+  async function loadHistory() {
+    const res = await fetch('/api/history');
+    const items = await res.json();
+    if (!items.length) {
+      tabHistory.innerHTML = `<div style="padding:12px;color:var(--muted);">No saved runs yet.</div>`;
+      return;
+    }
+    tabHistory.innerHTML = items.map(e =>
+      `<div class="trace-row ${e.status === 'SAT' ? 'sat' : 'conflict'}" style="grid-template-columns:1fr auto;">
+        <div><strong>${e.label}</strong><div style="font-size:10px;color:var(--muted);">${e.timestamp} · ${e.nvars}v/${e.nclauses}c · ${e.conflicts} conf</div></div>
+        <div style="text-align:right;"><span class="badge ${e.status === 'SAT' ? 'sat' : 'unsat'}">${e.status}</span><div style="font-size:10px;color:var(--muted);margin-top:2px;">${e.elapsed_ms.toFixed(2)} ms</div></div>
+      </div>`
+    ).join('');
+  }
+
+  document.getElementById('btnRunBench').onclick = async () => {
+    const out = document.getElementById('benchOut');
+    out.textContent = 'Running benchmarks…';
+    const res = await fetch('/api/bench');
+    const rows = await res.json();
+    out.innerHTML = `<table class="bench-table">
+      <thead><tr><th>Name</th><th>Res</th><th>ms</th><th>Conf</th><th>Props</th></tr></thead>
+      <tbody>` + rows.map(r =>
+        `<tr><td>${r.name}</td><td>${r.status}</td><td>${r.elapsed_ms.toFixed(2)}</td><td>${r.conflicts}</td><td>${r.propagations}</td></tr>`
+      ).join('') + `</tbody></table>`;
+  };
+
+  document.getElementById('btnSolve').onclick = solve;
+  loadDemos();
+})();
+</script>
+</body>
+</html>
